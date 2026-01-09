@@ -1,0 +1,42 @@
+name: laundry_admin
+description: "laundry_admin"
+publish_to: 'none'
+
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.10.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  intl: ^0.19.0
+  fl_chart: ^0.68.0
+  http: ^1.1.0
+  flutter_dotenv: ^5.1.0
+  carousel_slider: ^5.0.0
+  video_player: ^2.8.1
+  fluttertoast: ^8.2.10
+  shared_preferences: ^2.1.1
+  dio: ^5.4.0
+  dio_cookie_manager: ^3.1.1
+  cookie_jar: ^4.0.8
+
+flutter:
+  uses-material-design: true
+
+  fonts:
+    - family: Pacifico
+      fonts:
+        - asset: lib/src/assets/fonts/Pacifico-Regular.ttf
+  assets:
+      - .env
+      - lib/src/assets/
+      - lib/src/assets/images/
+      - lib/src/assets/images/zootopia.mp4
+      - lib/src/assets/images/laundry.png
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
