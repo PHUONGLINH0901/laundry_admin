@@ -67,25 +67,29 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
     try {
       final results = await Future.wait([
         _deviceController.getAllDevices(),
-        // _revenueController.getTotalRevenues(),
         _serviceController.getAllServices(),
         _userController.getAllUsers(),
         _orderController.getAllOrders(),
       ]);
 
-      final List<dynamic> devices = json.decode(results[0]);
-      // final List<dynamic> revenues = json.decode(results[1]);
-      final List<dynamic> services = json.decode(results[2]);
-      final List<dynamic> users = json.decode(results[3]);
-      final List<dynamic> orders = json.decode(results[4]);
+      final devicesRes = results[0];
+      final servicesRes = results[1];
+      final usersRes = results[2];
+      final ordersRes = results[3];
+
+      final List<dynamic> devices =
+      devicesRes is List ? devicesRes : (devicesRes['data'] ?? []);
+
+      final List<dynamic> services =
+      servicesRes is List ? servicesRes : (servicesRes['data'] ?? []);
+
+      final List<dynamic> users =
+      usersRes is List ? usersRes : (usersRes['data'] ?? []);
+
+      final List<dynamic> orders =
+      ordersRes is List ? ordersRes : (ordersRes['data'] ?? []);
 
       setState(() {
-        // _totalRevenue = revenues.fold(0.0, (sum, item) => sum + (item['total_revenue'] ?? 0).toDouble());
-        // _revenueSpots = revenues.asMap().entries.map((e) {
-        //   return FlSpot(e.key.toDouble(), (e.value['total_revenue'] ?? 0).toDouble() / 1000000);
-        // }).toList();
-
-
         _deviceStats = {
           "máy giặt": [0, 0],
           "máy sấy": [0, 0],
@@ -93,45 +97,35 @@ class _DashboardAdminScreenState extends State<DashboardAdminScreen> {
         };
 
         for (final d in devices) {
-          final type = d['device_type']?.toString().trim().toLowerCase();
+          final rawType = d['device_type']?.toString().toLowerCase();
           final status = d['status']?.toString().toLowerCase();
 
-          if (!_deviceStats.containsKey(type)) continue;
+          String? type;
+          if (rawType == 'washer') type = 'máy giặt';
+          else if (rawType == 'dryer') type = 'máy sấy';
+          else if (rawType == 'steam') type = 'giặt hấp';
 
-          _deviceStats[type]![1]++; // tổng máy
+          if (type == null) continue;
 
+          _deviceStats[type]![1]++;
           if (status == 'online') {
-            _deviceStats[type]![0]++; // máy đang chạy
+            _deviceStats[type]![0]++;
           }
         }
 
-
-
-
-        // _recentFeedbacks = [];
-        // for (var u in users) {
-        //   if (u['feedback'] != null && u['feedback'] is List) {
-        //     for (var fb in u['feedback']) {
-        //       _recentFeedbacks.add({
-        //         'name': u['user_name'],
-        //         'avatar': u['user_logo_url'] ?? "",
-        //         'comment': fb['comment'],
-        //         'rating': fb['rating']
-        //       });
-        //     }
-        //   }
-        // }
-
-        // _services = services;
+        _services = services;
         _userCount = users.length;
-        _userActive = users.where((u) => u['account_status'].toString().toLowerCase() == 'active').length;
-        _userLocked = users.where((u) => u['account_status'].toString().toLowerCase() == 'lock').length;
+        _userActive =
+            users.where((u) => u['status']?.toString().toLowerCase() == 'active').length;
+        _userLocked =
+            users.where((u) => u['status']?.toString().toLowerCase() == 'locked').length;
         _orderCount = orders.length;
       });
     } catch (e) {
       debugPrint("Dashboard Error: $e");
     }
   }
+
 
   @override
   Widget build(BuildContext context) {
@@ -449,9 +443,13 @@ class ChartWrapper extends StatelessWidget {
   }
 
   Widget _buildChartContent(List<Color> colorsList) {
+    /// ================= LINE CHART =================
     if (chartType == ChartType.line) {
-      final spots = data as List<FlSpot>;
-      if (spots.isEmpty) return const Center(child: Text("Đang cập nhật..."));
+      if (data is! List<FlSpot> || data.isEmpty) {
+        return const Center(child: Text("Đang cập nhật..."));
+      }
+
+      final List<FlSpot> spots = data;
 
       return LineChart(
         LineChartData(
@@ -462,13 +460,12 @@ class ChartWrapper extends StatelessWidget {
             LineChartBarData(
               spots: spots,
               isCurved: true,
-              color: AppColors.primary, // ✅ colors -> color
+              color: AppColors.primary,
               barWidth: 4,
               isStrokeCapRound: true,
               dotData: FlDotData(show: true),
               belowBarData: BarAreaData(
                 show: true,
-                // ✅ colors -> gradient
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
@@ -484,9 +481,16 @@ class ChartWrapper extends StatelessWidget {
       );
     }
 
+    /// ================= BAR CHART =================
     if (chartType == ChartType.bar) {
-      final stats = data as List<int>;
-      final double maxVal = (stats[0] == 0 && stats[1] == 0)
+      if (data is! List<int> || data.length < 2) {
+        return const Center(child: Text("Không có dữ liệu"));
+      }
+
+      final List<int> stats = data;
+
+      final double maxVal =
+      (stats[0] == 0 && stats[1] == 0)
           ? 10
           : (stats[0] > stats[1] ? stats[0] : stats[1]).toDouble() + 2;
 
@@ -495,15 +499,11 @@ class ChartWrapper extends StatelessWidget {
           alignment: BarChartAlignment.spaceAround,
           maxY: maxVal,
           barTouchData: BarTouchData(enabled: true),
-
-          // ✅ SideTitles -> AxisTitles(sideTitles: SideTitles(...))
           titlesData: FlTitlesData(
-            show: true,
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
                 reservedSize: 28,
-                // ✅ getTextStyles/getTitles -> getTitlesWidget
                 getTitlesWidget: (value, meta) {
                   final style = const TextStyle(
                     color: Colors.grey,
@@ -511,9 +511,7 @@ class ChartWrapper extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   );
 
-                  String text = '';
-                  if (value.toInt() == 0) text = 'ON';
-                  if (value.toInt() == 1) text = 'OFF';
+                  String text = value.toInt() == 0 ? 'ON' : 'OFF';
 
                   return SideTitleWidget(
                     axisSide: meta.axisSide,
@@ -533,7 +531,6 @@ class ChartWrapper extends StatelessWidget {
               sideTitles: SideTitles(showTitles: false),
             ),
           ),
-
           gridData: FlGridData(show: false),
           borderData: FlBorderData(show: false),
           barGroups: [
@@ -541,7 +538,6 @@ class ChartWrapper extends StatelessWidget {
               x: 0,
               barRods: [
                 BarChartRodData(
-                  // ✅ y -> toY, colors -> color
                   toY: stats[0].toDouble(),
                   color: AppColors.primary,
                   width: 30,
@@ -565,16 +561,21 @@ class ChartWrapper extends StatelessWidget {
       );
     }
 
-    // Pie chart: phần này của bạn vẫn OK với 0.68.0
+    /// ================= PIE CHART =================
+    if (data is! List || data.isEmpty) {
+      return const Center(child: Text("Không có dữ liệu"));
+    }
+
     final List<dynamic> services = data;
-    if (services.isEmpty) return const Center(child: Text("Không có dữ liệu"));
 
     return PieChart(
       PieChartData(
         sectionsSpace: 2,
         centerSpaceRadius: 40,
         sections: services.asMap().entries.map((entry) {
-          final double val = double.tryParse(entry.value['discount'].toString()) ?? 0;
+          final double val =
+              double.tryParse(entry.value['discount']?.toString() ?? '0') ?? 0;
+
           return PieChartSectionData(
             value: val,
             color: colorsList[entry.key % colorsList.length],
@@ -590,4 +591,5 @@ class ChartWrapper extends StatelessWidget {
       ),
     );
   }
+
 }

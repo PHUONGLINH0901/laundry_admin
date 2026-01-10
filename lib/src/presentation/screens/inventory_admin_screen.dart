@@ -23,8 +23,7 @@ class _InventoryAdminScreenState extends State<InventoryAdminScreen> with Single
   String _searchKeyword = ""; 
   bool _isLoading = true;
   
-  String _headerSlogan1 = "đong đầy từng giọt xà bông,";
-  String _headerSlogan2 = "lo cho admin chẳng thiếu thứ chi";
+  // String _headerSlogan1 = "Laundry Management";
   String _adminAvatar = "";
   String _headerSlogan = "Quản lý kho vật tư";
 
@@ -232,9 +231,15 @@ class _InventoryAdminScreenState extends State<InventoryAdminScreen> with Single
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(_headerSlogan1, style: TextStyle(fontSize: 13, fontFamily: myFont, color: AppColors.primary)),
-            if (_headerSlogan2.isNotEmpty)
-              Text(_headerSlogan2, style: TextStyle(fontSize: 13, fontFamily: myFont, color: AppColors.primary)),
+            Text(
+              _headerSlogan,
+              style: TextStyle(
+                fontSize: 13,
+                fontFamily: myFont,
+                color: AppColors.primary,
+              ),
+            ),
+
           ],
         ),
         actions: [

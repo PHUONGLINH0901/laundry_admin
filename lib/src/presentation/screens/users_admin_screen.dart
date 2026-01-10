@@ -31,7 +31,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
   int _getUserCount(String filter) {
     if (filter == "Tất cả") return _allUsers.length;
     String dbType = filter == "Customer" ? "Khách Hàng" : filter;
-    return _allUsers.where((u) => u['user_type'].toString().toLowerCase() == dbType.toLowerCase()).length;
+    return _allUsers.where((u) => u['role'].toString().toLowerCase() == dbType.toLowerCase()).length;
   }
 
   Future<void> _loadInitialData() async {
@@ -77,7 +77,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
       } else {
         String dbValue = filterName == "Customer" ? "Khách Hàng" : filterName;
         _filteredUsers = _allUsers.where((user) => 
-          user['user_type'].toString().toLowerCase() == dbValue.toLowerCase()
+          user['role'].toString().toLowerCase() == dbValue.toLowerCase()
         ).toList();
       }
     });
@@ -87,8 +87,9 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
   void _showAddUserPopup() {
     final nameController = TextEditingController();
     final phoneController = TextEditingController();
-    final logoController = TextEditingController();
-    String selectedType = "Khách Hàng";
+    final emailController = TextEditingController();
+
+    String selectedType = "User";
 
     showDialog(
       context: context,
@@ -102,7 +103,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
               children: [
                 _buildPopupField(nameController, "Tên người dùng", Icons.person_outline),
                 _buildPopupField(phoneController, "Số điện thoại", Icons.phone_android_outlined, isNumber: true),
-                _buildPopupField(logoController, "Link ảnh đại diện (URL)", Icons.link_rounded),
+                _buildPopupField(emailController, "Email", Icons.link_rounded),
                 const SizedBox(height: 10),
                 DropdownButtonFormField<String>(
                   value: selectedType,
@@ -110,7 +111,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
                     labelText: "Loại tài khoản",
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  items: ["Khách Hàng", "Shipper", "Admin"].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
+                  items: ["User", "Shipper", "Admin"].map((t) => DropdownMenuItem(value: t, child: Text(t))).toList(),
                   onChanged: (v) => setPopupState(() => selectedType = v!),
                 ),
               ],
@@ -123,17 +124,16 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
               onPressed: () async {
                 // Gửi Map khớp với Schema và Middleware (validateUserData)
                 final Map<String, dynamic> userData = {
-                  "name": nameController.text, // Bắt buộc cho middleware
-                  "email": "${phoneController.text}@laundry.com", // Bắt buộc cho middleware
-                  "password": "user@123", // Bắt buộc cho middleware
-                  "user_name": nameController.text,
-                  "phone_number": phoneController.text,
-                  "user_logo_url": logoController.text,
-                  "user_type": selectedType,
-                  "account_status": "active",
-                  "order_count": 0
+                  "fullName": nameController.text,
+                  "email": emailController.text,
+                  "password": "user@123",
+
+                  "phone": phoneController.text,
+                  "role": selectedType.toLowerCase(), // user / shipper / admin
+                  "status": "active"
                 };
-                
+
+
                 bool success = await _userController.addUser(userData);
                 if (success && mounted) {
                   Navigator.pop(context);
@@ -160,7 +160,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
       context: context,
       builder: (context) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text("Sửa: ${user['user_name']}", style: TextStyle(fontFamily: myFont)),
+        title: Text("Sửa: ${user['fullName']}", style: TextStyle(fontFamily: myFont)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -173,8 +173,8 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
           ElevatedButton(
             onPressed: () async {
               final Map<String, dynamic> updatedData = {
-                "user_name": nameController.text,
-                "phone_number": phoneController.text,
+                "fullName": nameController.text,
+                "phone": phoneController.text,
                 "user_logo_url": logoController.text,
               };
               
@@ -241,7 +241,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
 
   Widget _buildQuickStats() {
     int total = _allUsers.length;
-    int blocked = _allUsers.where((u) => u['account_status'] == 'blocked').length;
+    int blocked = _allUsers.where((u) => u['status'] == 'locked').length;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -286,8 +286,8 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
         onChanged: (value) {
           setState(() {
             _filteredUsers = _allUsers.where((user) => 
-              user['user_name'].toString().toLowerCase().contains(value.toLowerCase()) ||
-              user['phone_number'].toString().contains(value)
+              user['fullName'].toString().toLowerCase().contains(value.toLowerCase()) ||
+              user['phone'].toString().contains(value)
             ).toList();
           });
         },
@@ -335,8 +335,8 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
       padding: const EdgeInsets.all(16),
       itemBuilder: (context, index) {
         final user = _filteredUsers[index];
-        bool isBlocked = user['account_status'] == "blocked";
-        bool isAdmin = user['user_type']?.toString().toLowerCase() == "admin";
+        bool isBlocked = user['status'] == "blocked";
+        bool isAdmin = user['role']?.toString().toLowerCase() == "admin";
 
         return Card(
           color: Colors.white,
@@ -354,11 +354,11 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
                   ? Text(user['user_name']?[0] ?? "?") 
                   : null,
             ),
-            title: Text(user['user_name'] ?? "Không tên", style: TextStyle(fontWeight: FontWeight.bold, fontFamily: myFont)),
+            title: Text(user['fullName'] ?? "Không tên", style: TextStyle(fontWeight: FontWeight.bold, fontFamily: myFont)),
             subtitle: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user['phone_number'] ?? "N/A", style: TextStyle(fontSize: 12, fontFamily: myFont)),
+                Text(user['phone'] ?? "N/A", style: TextStyle(fontSize: 12, fontFamily: myFont)),
                 if (isBlocked) 
                   const Text("Tài khoản đã bị khóa", style: TextStyle(color: Colors.red, fontSize: 11, fontWeight: FontWeight.bold)),
               ],
@@ -380,7 +380,7 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text("Quản lý: ${user['user_name']}", style: TextStyle(fontFamily: myFont, fontSize: 18)),
+            Text("Quản lý: ${user['fullName']}", style: TextStyle(fontFamily: myFont, fontSize: 18)),
             const SizedBox(height: 20),
             _actionTile(Icons.edit_note_rounded, "Sửa thông tin", Colors.blue, () {
               Navigator.pop(context);
@@ -394,13 +394,13 @@ class _UsersAdminScreenState extends State<UsersAdminScreen> {
             }),
             _actionTile(
               Icons.block_flipped, 
-              user['account_status'] == "blocked" ? "Mở khóa tài khoản" : "Khóa tài khoản", 
+              user['status'] == "locked" ? "Mở khóa tài khoản" : "Khóa tài khoản",
               Colors.red, 
               () async {
                 Navigator.pop(context);
                 // Gửi cập nhật trạng thái qua ID
                 bool success = await _userController.updateUser(user['_id'], {
-                  "account_status": user['account_status'] == "blocked" ? "active" : "blocked"
+                  "status": user['status'] == "locked" ? "active" : " locked"
                 });
                 if (success) _loadInitialData();
               }
